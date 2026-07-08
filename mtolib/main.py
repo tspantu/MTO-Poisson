@@ -6,7 +6,7 @@ from mtolib import _ctype_classes as ct
 from mtolib.preprocessing import preprocess_image
 from mtolib import maxtree
 from mtolib.tree_filtering import filter_tree, get_c_significant_nodes, init_double_filtering
-from mtolib.io_mto import generate_image, generate_parameters, read_fits_file, make_parser
+from mtolib.io_mto import generate_image, generate_parameters, read_fits_file, read_input_image, make_parser
 from mtolib.utils import time_function
 from ctypes import c_float, c_double
 from mtolib.postprocessing import relabel_segments
@@ -22,7 +22,7 @@ def setup():
     if p.soft_bias is None:
         p.soft_bias = 0.0
 
-    img = read_fits_file(p.filename)
+    img = read_input_image(p)
 
     if p.verbosity:
         print("\n---Image dimensions---")

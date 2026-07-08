@@ -7,6 +7,7 @@ import argparse
 from . import utils, postprocessing
 from PIL import Image
 import csv
+import os
 import warnings
 from astropy.utils.exceptions import AstropyDeprecationWarning
 
@@ -45,7 +46,7 @@ def read_fits_file(filename):
         hdulist.close()
 
         if img_data.dtype != np.double:
-            img_data = img_data.astype(np.float)
+            img_data = img_data.astype(np.float64)
 
         return img_data
 
@@ -53,6 +54,44 @@ def read_fits_file(filename):
         print("Could not read file:", filename)
         sys.exit(1)
 
+def convert_tif_to_fits(tif_filename, flip=True, verbosity=0):
+    """ STED microscopes use .TIF/.TIFF images, which are not supported by MTO.
+        This function converts a .TIFF image to a .FITS file, preserving raw pixel values.
+        """
+    try:
+        import tifffile
+    except ImportError:
+        print("Reading TIFF input requires the 'tifffile' package.")
+        print("Install it with:  pip install tifffile")
+        sys.exit(1)
+
+    img = np.squeeze(tifffile.imread(tif_filename))
+
+    if img.ndim != 2:
+        print("Expected a 2D image, but got shape", img.shape)
+        sys.exit(1)
+
+    data = img.astype(np.float64)          # raw counts preserved, no rescaling
+    if flip:                               # FITS origin is bottom-left
+        data = np.flipud(data)
+
+    fits_filename = os.path.splitext(tif_filename)[0] + ".fits"
+    hdu = fits.PrimaryHDU(data)
+    hdu.header['ORIGIN'] = 'MTO tif-to-fits auto-convert'
+    hdu.header['SRCFILE'] = os.path.basename(tif_filename)[:60]
+    hdu.writeto(fits_filename, overwrite=True)
+
+    if verbosity:
+        print("Converted .TIFF input file to .FITS:", fits_filename)
+    return fits_filename
+
+
+def read_input_image(p):
+    """Read the input image. If it is a .TIFF file, convert to .FITS first; if it is a .FITS file, read it directly."""
+    extension = get_file_extension(p.filename)
+    if extension is not None and extension.lower() in ('tif', 'tiff'):
+        p.filename = convert_tif_to_fits(p.filename, verbosity=p.verbosity)
+    return read_fits_file(p.filename)
 
 def get_fits_header(filename):
     """Get the headers of the first frame of a .fits file"""

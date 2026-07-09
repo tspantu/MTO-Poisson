@@ -21,6 +21,27 @@ def get_file_extension(filename):
         return None
 
 
+def prepare_output_path(filepath, default_dir="out"):
+    """
+    Ensures that the output directory exists. If no directory is specified in the
+    filepath (meaning it would save to root), it prepends the default_dir ('out/').
+    Creates the directory if it is the first time generating an image.
+    """
+    # Extract the directory part of the requested path
+    directory = os.path.dirname(filepath)
+
+    # If no directory is specified, default to the 'out' folder
+    if not directory:
+        directory = default_dir
+        filepath = os.path.join(directory, filepath)
+
+    # Create the folder if it doesn't exist yet
+    if not os.path.exists(directory):
+        os.makedirs(directory)
+
+    return filepath
+
+
 def read_fits_file(filename):
     """Open a .fits file.
        Return the first data frame as a numpy array.
@@ -139,9 +160,16 @@ def generate_image(img, object_ids, p,
     The 'levelled' parameter generates an extra fits dataframe where objects are shown at their
     detection level.
     """
-
     if p.verbosity:
         print("\n---Generating segmentation map---")
+
+    # DYNAMIC FILENAME GENERATION
+    if p.out is None:
+        base_name = os.path.splitext(os.path.basename(p.filename))[0]
+        p.out = base_name + "_out.png"
+
+    # ROUTE TO FOLDER: Ensure the directory exists, move to 'out/' if in root
+    p.out = prepare_output_path(p.out)
 
     extension = get_file_extension(p.out)
 
@@ -174,6 +202,14 @@ def generate_parameters(img, object_ids, sig_ancs, p):
     if p.verbosity:
         print("\n---Calculating parameters---")
 
+    # DYNAMIC CSV GENERATION
+    if p.par_out is None:
+        base_name = os.path.splitext(os.path.basename(p.filename))[0]
+        p.par_out = base_name + "_parameters.csv"
+
+    # ROUTE TO FOLDER: Ensure the directory exists, move to 'out/' if in root
+    p.par_out = prepare_output_path(p.par_out)
+
     object_ids = object_ids.ravel()
 
     # Mask NANs for parameter calculations
@@ -194,9 +230,12 @@ def make_parser():
     """Create an argument parser for MTObjects."""
     parser = argparse.ArgumentParser(description='Find objects in a fits file')
     parser.add_argument('filename', type=str, help='Location of input .fits file')
+
+    # Defaults are None so the program knows to auto-generate and auto-route them
     parser.add_argument('-out', type=str, help='Location to save filtered image. '
-                                               'Supports .fits and .png filenames', default='out.png')
-    parser.add_argument('-par_out', type=str, help='Location to save output parameters (csv format).', default='parameters.csv')
+                                               'Supports .fits and .png filenames', default=None)
+    parser.add_argument('-par_out', type=str, help='Location to save output parameters (csv format).', default=None)
+
     parser.add_argument('-soft_bias', type=float, help='Constant to subtract', default=None)
     parser.add_argument('-gain', type=float, help='Gain in electrons per ADU', default=-1)
     parser.add_argument('-bg_mean', type=float, help='Mean background', default=None)

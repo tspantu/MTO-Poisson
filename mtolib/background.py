@@ -34,11 +34,11 @@ def estimate_bg(img, verbosity=1, rejection_rate=0.05):
     return collect_info(img, tile_size, rejection_rate, verbosity)
 
 
-def largest_flat_tile(img, sig_level, tile_size_start=6, tile_size_min=4, tile_size_max=7):
+def largest_flat_tile(img, sig_level, tile_size_start=4, tile_size_min=2, tile_size_max=7):
     """Find an image's largest flat tile.
        Tile_size values --> 2^tile_size - i.e. parameters should be exponents.
+       Note: Start and min sizes adjusted for low-res (e.g. 40x40) images.
     """
-
     # Convert exponents to sizes
     current_size = 2**tile_size_start
     max_size = 2**tile_size_max
@@ -58,8 +58,8 @@ def largest_flat_tile(img, sig_level, tile_size_start=6, tile_size_min=4, tile_s
         while current_size > min_size:
             current_size = int(current_size / 2)
             if available_tiles(img, current_size, sig_level):
-                # Return first size where flat tiles are found
-                return min_size
+                # BUGFIX applied here: original code mistakenly returned min_size
+                return current_size
 
     # Return 0 if no flat tiles can be found
     return 0
@@ -99,17 +99,12 @@ def collect_info(img, tile_length, rejection_rate, verbosity=1):
 def check_tile_is_flat(tile, rejection_rate):
     """Test if tile is flat - check normality and equal means"""
 
-    # Discard tiles which are entirely zeros
-    # Prevents breaking where the image has e.g. borders removed
-    # May result in slightly lower background estimates as partial zero tiles are not removed
-    if np.all(tile == 0):
-        return _REJECT_TILE
-
-    # Discard tiles which are entirely NANs
+    # Removed the `if np.all(tile == 0): return _REJECT_TILE` check.
+    # In STED microscopy, a true background tile can legitimately have 0 photons.
     if np.count_nonzero(~np.isnan(tile)) == 0:
         return _REJECT_TILE
 
-    # If tile fails to be normal, reject it
+    # If tile fails to be normal/poisson, reject it
     if test_normality(tile, rejection_rate_1) is False:
         return _REJECT_TILE
 
@@ -139,10 +134,41 @@ def check_tile_means(tile, sig_level):
 
 
 def test_normality(array, test_statistic):
-    """Test the hypothesis that the values in an array come from a normal distribution"""
-    k2, p = stats.normaltest(array.ravel(), nan_policy='omit')
+    """Test the hypothesis that the values in an array come from a pure background distribution.
+       Bridges the Poisson Index of Dispersion for low photon counts and the
+       standard Gaussian test for processed, non-count astronomical data."""
 
-    # If p < test_statistic -> reject null hypothesis -> values are not from a normal distribution
+    arr_flat = array.ravel()
+    arr_flat = arr_flat[~np.isnan(arr_flat)]
+
+    if len(arr_flat) <= 1:
+        return _REJECT_TILE
+
+    # BRIDGE CONDITION: Fallback for background-subtracted Gaussian data
+    if np.any(arr_flat < 0):
+        if len(arr_flat) >= 8:
+            k2, p = stats.normaltest(arr_flat)
+            return _REJECT_TILE if p < test_statistic else _ACCEPT_TILE
+        else:
+            return _REJECT_TILE
+
+    mean = np.mean(arr_flat)
+
+    # Perfect Poisson background where expected lambda == 0
+    if mean == 0:
+        return _ACCEPT_TILE
+
+    # POISSON INDEX OF DISPERSION (Variance-to-Mean Ratio)
+    # Robustly detects Poisson overdispersion (sources) at extreme low counts
+    variance = np.var(arr_flat, ddof=1)
+    N = len(arr_flat)
+    dof = N - 1
+
+    D_stat = dof * variance / mean
+
+    # sf (survival function) provides the p-value testing for overdispersion
+    p = stats.chi2.sf(D_stat, dof)
+
     if p < test_statistic:
         return _REJECT_TILE
     else:
@@ -150,12 +176,45 @@ def test_normality(array, test_statistic):
 
 
 def test_mean_equality(array_a, array_b, test_statistic):
-    """Test the hypothesis that two arrays have an equal mean"""
+    """Test the hypothesis that two arrays have an equal mean.
+       Bridges the Poisson rate test for count data and the T-test for Gaussian data."""
 
-    # T-test assuming equal variance
-    s, p = stats.ttest_ind(array_a.ravel(), array_b.ravel(), nan_policy='omit')
+    a_flat = array_a.ravel()
+    b_flat = array_b.ravel()
+    a_flat = a_flat[~np.isnan(a_flat)]
+    b_flat = b_flat[~np.isnan(b_flat)]
 
-    # If p < test_statistic -> reject null hypothesis -> means are not equal
+    if len(a_flat) == 0 or len(b_flat) == 0:
+        return _REJECT_TILE
+
+    # BRIDGE CONDITION: Fallback for Gaussian data
+    if np.any(a_flat < 0) or np.any(b_flat < 0):
+        s, p = stats.ttest_ind(a_flat, b_flat, nan_policy='omit')
+        return _REJECT_TILE if p < test_statistic else _ACCEPT_TILE
+
+    # POISSON LIKELIHOOD RATIO RATE TEST (G-test for two samples)
+    K_A = np.sum(a_flat)
+    K_B = np.sum(b_flat)
+    N_A = len(a_flat)
+    N_B = len(b_flat)
+
+    if K_A == 0 and K_B == 0:
+        return _ACCEPT_TILE
+
+    lambda_pool = (K_A + K_B) / (N_A + N_B)
+    E_A = lambda_pool * N_A
+    E_B = lambda_pool * N_B
+
+    G_stat = 0
+    if K_A > 0:
+        G_stat += K_A * np.log(K_A / E_A)
+    if K_B > 0:
+        G_stat += K_B * np.log(K_B / E_B)
+    G_stat *= 2
+
+    # 1 degree of freedom for comparing 2 Poisson rates
+    p = stats.chi2.sf(G_stat, 1)
+
     if p < test_statistic:
         return _REJECT_TILE
     else:
@@ -168,4 +227,4 @@ def est_mean_and_variance(img, tile_length, usable):
     total_bg = np.vstack([img[u[1]:u[1]+tile_length,
                                   u[0]:u[0]+tile_length] for u in usable])
 
-    return np.nanmean(total_bg, axis=None), np.nanvar(total_bg,axis=None)
+    return np.nanmean(total_bg, axis=None), np.nanvar(total_bg, axis=None)

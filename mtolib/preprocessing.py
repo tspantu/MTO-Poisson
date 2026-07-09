@@ -7,18 +7,29 @@ import scipy.ndimage.filters as filters
 from mtolib import background, utils
 
 
-def preprocess_image(img, p, gaussian_blur=True, n=2, nan_value=np.inf):
+def preprocess_image(img, p, gaussian_blur='auto', n=2, nan_value=np.inf):
     """Estimate an image's background, subtract it, smooth and truncate."""
 
-    # Estimate and subtract the background
+    # 1. Estimate and subtract the background
     estimate_background(img, p)
     new_img = subtract_background(img, p.bg_mean)
 
-    # Smooth the image
-    if gaussian_blur:
-        new_img = smooth_image(new_img, n)
+    # 2. Auto-detect pipeline mode based on data signature
+    if gaussian_blur == 'auto':
+        is_processed_astro = np.any(img < 0)
+        is_raw_astro = p.bg_mean > 50
+        gaussian_blur = True if (is_processed_astro or is_raw_astro) else False
 
-    # Remove negative values and NANs
+    if gaussian_blur:
+        if p.verbosity:
+            print("\n--> Gaussian Pipeline: Smoothing active.")
+        new_img = smooth_image(new_img, n)
+        p.is_poisson = 0.0 # Tell C to use Gaussian tests
+    else:
+        if p.verbosity:
+            print("\n--> Poisson Pipeline: Smoothing deactivated for STED precision.")
+        p.is_poisson = 1.0 # Tell C to use Dolphin Poisson tests
+
     new_img = replace_nans(truncate(new_img), nan_value)
 
     return new_img
@@ -54,8 +65,6 @@ def estimate_background(img, p):
 
 def estimate_gain(img, p):
     """Estimate gain."""
-
-    # Negative gains break sig test 4 - estimated gain should be positive
     if p.gain < 0:
         image_minimum = np.nanmin(img)
         if image_minimum < 0:

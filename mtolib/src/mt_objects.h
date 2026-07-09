@@ -42,11 +42,13 @@ typedef struct mt_parameters
 {
   INT_TYPE verbosity_level;
   double bg_variance;
+  double bg_mean;
+  double is_poisson;
   double gain;
   double move_factor;
   double alpha;
   double min_distance;
-}mt_parameters;
+} mt_parameters;
 
 typedef struct mt_object_data
 {  

@@ -47,11 +47,13 @@ def init_classes(d_type):
                     ("verbosity_level", ct.c_int)]
 
     MtParameters._fields_ = [("verbosity", ct.c_int),
-                           ("bg_variance", ct.c_double),
-                           ("gain", ct.c_double),
-                           ("move_factor", ct.c_double),
-                           ("alpha", ct.c_double),
-                           ("min_distance", ct.c_double)]
+                             ("bg_variance", ct.c_double),
+                             ("bg_mean", ct.c_double),
+                             ("is_poisson", ct.c_double),
+                             ("gain", ct.c_double),
+                             ("move_factor", ct.c_double),
+                             ("alpha", ct.c_double),
+                             ("min_distance", ct.c_double)]
 
     MtObjectData._fields_ = [("mt", ct.POINTER(MtData)),
                              ("paras", ct.POINTER(MtParameters)),

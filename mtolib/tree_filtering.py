@@ -81,10 +81,16 @@ def filter_tree_timed(mt_in, image, params, sig_test=default_sig_test,
     if sig_test == default_sig_test:
         sig_test = default_sig_test()
 
+
     # Create a parameters object
-    mto_params = mt_class.MtParameters(bg_variance=params.bg_variance, gain=params.gain,
-                                       move_factor=params.move_factor, alpha=params.alpha,
-                                       verbosity=params.verbosity, min_distance=params.min_distance)
+    mto_params = mt_class.MtParameters(bg_variance=params.bg_variance,
+                                       bg_mean=params.bg_mean,
+                                       is_poisson=getattr(params, 'is_poisson', 0.0),
+                                       gain=params.gain,
+                                       move_factor=params.move_factor,
+                                       alpha=params.alpha,
+                                       verbosity=params.verbosity,
+                                       min_distance=params.min_distance)
 
 
     # Create the MTO struct and a pointer

@@ -1,12 +1,13 @@
 import mtolib.main as mto
 
-"""Example program - using original settings"""
+"""Example program - using Hybrid Poisson/Gaussian settings"""
 
 # Get the input image and parameters
 image, params = mto.setup()
 
 # Pre-process the image
-processed_image = mto.preprocess_image(image, params, n=2)
+# Passes the parsed command-line argument ('auto', True, or False)
+processed_image = mto.preprocess_image(image, params, gaussian_blur=params.gaussian_blur, n=2)
 
 # Build a max tree
 mt = mto.build_max_tree(processed_image, params)

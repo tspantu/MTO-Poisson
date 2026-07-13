@@ -1,7 +1,6 @@
 #include "mt_objects.h"
 #include <assert.h>
 #include <math.h>
-#include <gsl/gsl_sf_gamma.h>
 
 static const INT_TYPE max_area = 4087;
 
@@ -44,19 +43,18 @@ static FLOAT_TYPE mt_poisson_raw_counts(mt_object_data* mt_o, INT_TYPE node_idx)
   return vol + area * (level + bg);
 }
 
-// Exact Poisson upper-tail probability, for Poisson significance testing
-static FLOAT_TYPE mt_poisson_pvalue(FLOAT_TYPE O, FLOAT_TYPE E)
+// Poisson Likelihood Ratio (PLR) Test Statistic
+static FLOAT_TYPE mt_poisson_likelihood_ratio(FLOAT_TYPE O, FLOAT_TYPE E)
 {
-  double k = floor((double)O + 0.5);   /* O is integral up to round-off */
-
-  if (k < 1.0)
+  // If we observe a deficit of photons relative to the background, it is not a source.
+  if (O <= E || E <= 0.0)
   {
-    return 1.0;                        /* no photons: cannot be a source */
+    return 0.0;
   }
 
-  return (FLOAT_TYPE)gsl_sf_gamma_inc_P(k, (double)E);
+  // TS = 2 * (O * ln(O / E) - (O - E))
+  return 2.0 * (O * log(O / E) - (O - E));
 }
-
 
 int mt_node_test_4(mt_object_data* mt_o, INT_TYPE node_idx)
 {
@@ -68,7 +66,7 @@ int mt_node_test_4(mt_object_data* mt_o, INT_TYPE node_idx)
 
   if (mt_o->paras->is_poisson > 0.5)
   {
-    // Poisson branch used for extremely low photon count environments
+    // Poisson Likelihood Ratio Branch
     if (min_distance > 0.0)
     {
       FLOAT_TYPE level = mt->img.data[node_idx];
@@ -89,20 +87,15 @@ int mt_node_test_4(mt_object_data* mt_o, INT_TYPE node_idx)
 
     FLOAT_TYPE O = mt_poisson_raw_counts(mt_o, node_idx);
 
-    if (O <= E)
-    {
-      return 0;
-    }
+    // Calculate the PLR Test Statistic
+    FLOAT_TYPE TS = mt_poisson_likelihood_ratio(O, E);
 
-    FLOAT_TYPE p = mt_poisson_pvalue(O, E);
-
-
-    return (p < mt_o->paras->poisson_p_crit) ? 1 : 0;
+    // If the Test Statistic is strictly greater than the calibrated critical value, keep it.
+    return (TS > mt_o->paras->poisson_p_crit) ? 1 : 0;
   }
   else
   {
-    // Gaussian branch used for astronomy has remained unchanged
-
+    // Gaussian Branch
     FLOAT_TYPE variance = mt_noise_variance(mt_o, node_idx, MT_NO_MAX_DISTANCE);
 
     if (min_distance > 0.0 &&
@@ -122,13 +115,11 @@ int mt_node_test_4(mt_object_data* mt_o, INT_TYPE node_idx)
   }
 }
 
-
 void mt_node_test_4_data_free(mt_object_data* mt_o)
 {
   free(mt_o->node_significance_test_data);
   mt_o->node_significance_test_data = NULL;
 }
-
 
 void mt_use_node_test_4(mt_object_data* mt_o)
 {
@@ -138,30 +129,31 @@ void mt_use_node_test_4(mt_object_data* mt_o)
   {
     if (poisson)
     {
-      printf("Using Poisson significance test: exact Poisson tail probability, "
-             "p_crit = %.4e (Monte-Carlo calibrated).\n",
+      // Updated log to reflect the PLR test implementation
+      printf("Using Poisson significance test: Poisson Likelihood Ratio (PLR),\n"
+             "TS_crit = %.4f (Monte-Carlo calibrated).\n",
              mt_o->paras->poisson_p_crit);
     }
     else
     {
-      printf("Using Gaussian significance test: powerAlt / variance / area "
+      printf("Using Gaussian significance test: powerAlt / variance / area\n"
              "against the alpha=1e-6 rejection boundary.\n");
     }
   }
 
   if (poisson)
   {
-    if (!(mt_o->paras->poisson_p_crit > 0.0) ||
-        !(mt_o->paras->poisson_p_crit < 1.0))
+    // The critical value is now a Test Statistic threshold (e.g., 20.5), not a p-value.
+    // It must simply be strictly positive.
+    if (!(mt_o->paras->poisson_p_crit > 0.0))
     {
-      error("Error: Poisson branch requires a calibrated 0 < poisson_p_crit < 1.\n"
+      error("Error: Poisson branch requires a calibrated TS_crit > 0.0.\n"
             "       Run poisson_calibration.calibrate_if_needed() before filtering,\n"
             "       or pass -poisson_p_crit explicitly.\n");
     }
   }
   else
   {
-    // The rejection polynomial exists only as an alpha=1e-6 fit
     if (mt_o->paras->alpha != 1e-6)
     {
       error("Error: Rejection boundary polynomial is strictly calibrated for alpha = 1E-6.\n");

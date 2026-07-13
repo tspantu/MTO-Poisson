@@ -367,7 +367,7 @@ void mt_objects(mt_object_data* mt_o)
   {
     assert(mt_o->paras->bg_mean > 0);
     assert(mt_o->paras->poisson_p_crit > 0);
-    assert(mt_o->paras->poisson_p_crit < 1);
+    // Removed the < 1 assert because TS_crit (PLR) can be much larger than 1
   }
 
   mt_relevant_nodes(mt_o);

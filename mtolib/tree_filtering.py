@@ -82,12 +82,12 @@ def filter_tree_timed(mt_in, image, params, sig_test=default_sig_test,
     p_crit = float(getattr(params, 'poisson_p_crit', 0.0) or 0.0)
 
     # Fail loudly in Python rather than tripping a C assert with no context.
-    if is_poisson > 0.5 and not (0.0 < p_crit < 1.0):
+    # Updated for the Poisson Likelihood Ratio: TS_crit just needs to be > 0.0
+    if is_poisson > 0.5 and not (p_crit > 0.0):
         raise ValueError(
-            "The Poisson branch requires a calibrated significance threshold.\n"
+            "The Poisson branch requires a calibrated PLR Test Statistic threshold > 0.0.\n"
             "Call poisson_calibration.calibrate_if_needed(processed_image, params) "
-            "after preprocess_image() and before filter_tree(), or pass "
-            "-poisson_p_crit explicitly.")
+            "after preprocess_image() and before filter_tree().")
 
     # Create a parameters object.
     # Field order must match `struct mt_parameters` in mt_objects.h.

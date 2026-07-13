@@ -20,12 +20,7 @@ class SignificanceTest:
 
 
 class MtoAccess:
-    """Wrapper for mto objects, to simplify python data access.
-
-    Useful for writing a significance test in Python (the ctypes SIGTEST_TYPE
-    callback accepts a Python callable), and for debugging: you can dump
-    per-node quantities and inspect exactly why a node was or was not detected.
-    """
+    """Wrapper for mto objects, to simplify python data access."""
 
     def __init__(self, mto):
         self.mto = mto.contents
@@ -46,8 +41,6 @@ class MtoAccess:
 
         self.sig_level = self.paras.alpha
 
-    # ---- raw max-tree accessors -------------------------------------------
-
     def get_area(self, node):
         return self.nodes[node].area
 
@@ -57,7 +50,7 @@ class MtoAccess:
     def get_vol(self, node):
         """Max-tree volume attribute.
 
-        WARNING: this is sum(I(p) - I(node)) over the node -- an excess measured
+        This is sum(I(p) - I(node)) over the node, an excess measured
         RELATIVE TO THE NODE'S OWN GREY LEVEL. It is not a photon count and not
         the sum of pixel values. Use get_raw_counts() for photons.
         """
@@ -85,7 +78,7 @@ class MtoAccess:
     def is_significant(self, node_id):
         return self.flags[node_id] & 1
 
-    # ---- Poisson helpers ---------------------------------------------------
+    # Poisson helpers
 
     @property
     def is_poisson(self):

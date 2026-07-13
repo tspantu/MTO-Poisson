@@ -20,8 +20,8 @@ processed_image = mto.preprocess_image(image, params,
 # (default 1.0).
 #
 # It is required because MTO's built-in rejection polynomial is a Monte-Carlo
-# fit to the alpha=1e-6 quantile of a GAUSSIAN statistic on SMOOTHED noise
-# (Teeninga et al. 2016). It is not a valid threshold for Poisson counts.
+# fit to the alpha=1e-6 quantile of a Gaussian statistic on smoothed noise,
+# which is not a valid threshold for Poisson counts.
 calibrate_if_needed(processed_image, params)
 
 # Build a max tree

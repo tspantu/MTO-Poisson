@@ -9,26 +9,7 @@ from mtolib import background, utils
 def preprocess_image(img, p, gaussian_blur='auto', n=2, nan_value=np.inf):
     """Estimate an image's background, subtract it, optionally smooth, truncate.
 
-    PIPELINE INVARIANT relied upon by the C significance test:
-
-        I(p) = max( R(p) - bg_mean , 0 )
-
-    where R(p) is the raw photon count. The zero-truncation is topologically
-    required: it flattens the background into a sea of zeros so that the
-    max-tree disconnects sources into isolated sub-trees rather than one
-    spiderweb.
-
-    Because every *tested* max-tree node sits at a grey level strictly above
-    zero (mt_relevant_nodes skips the root and skips nodes level-equal to their
-    parent), no pixel inside a tested node was clipped. The C code can therefore
-    reconstruct raw photon counts exactly:
-
-        O_raw(node) = volume + area * ( level + bg_mean )
-
-    Do not reorder or remove subtract_background() / truncate() without updating
-    mt_node_test_4.c to match.
-
-    On the Poisson branch, smoothing MUST stay off. Convolution destroys the
+    On the Poisson branch, smoothing must stay off. Convolution destroys the
     Poisson likelihood (a weighted sum of Poisson variates is not Poisson) and
     would also blur away 1-pixel super-resolution structure.
 
@@ -40,9 +21,9 @@ def preprocess_image(img, p, gaussian_blur='auto', n=2, nan_value=np.inf):
     # 1. Estimate the background (mean & variance) on the RAW image.
     estimate_background(img, p)
 
-    # 2. Decide pipeline mode BEFORE mutating the image, using raw-image
-    #    signatures. Negative pixels => already background-subtracted astronomy
-    #    data. A large background mean => raw astronomy frame.
+    # 2. Decide pipeline mode before mutating the image, using raw-image
+    # signatures. Negative pixels => already background-subtracted astronomy
+    # data. A large background mean => raw astronomy frame.
     if gaussian_blur == 'auto':
         is_processed_astro = bool(np.any(img < 0))
         is_raw_astro = (p.bg_mean is not None) and (p.bg_mean > 50)
@@ -98,7 +79,7 @@ def estimate_background(img, p):
 
     # The C library asserts bg_variance > 0, and mt_move_up() divides by gain.
     # For photon-counting data the Poisson variance equals the mean, so falling
-    # back to bg_mean is the correct estimate, not a fudge factor.
+    # back to bg_mean is the correct estimate.
     if p.bg_variance is None or p.bg_variance <= 0:
         fallback = p.bg_mean if (p.bg_mean is not None and p.bg_mean > 0) else 1e-6
         if p.verbosity:

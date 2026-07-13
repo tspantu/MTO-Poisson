@@ -5,15 +5,15 @@ from scipy.ndimage import gaussian_filter
 from astropy.io import fits
 
 
-def generate_native_sted_simulations(num_images=10, map_size=100, max_sources=30):
+def generate_native_sted_simulations(num_images=10, map_size=200, max_sources=30):
     """
-    Generates synthetic high-resolution (100x100) STED images.
-    Uses tuned physical parameters to make sources more distinct from noise.
+    Generates synthetic high-resolution STED images.
+    Uses tuned physical parameters to make sources more distinct from noise to test MTO's ability to detect them.
     """
     output_dir = "simulated_data"
     os.makedirs(output_dir, exist_ok=True)
 
-    # --- TUNED PARAMETERS FOR EASIER DETECTION ---
+    # Tuned parameters for easier detection
     sted_sigma = 1.0  # Sharp STED profile (1.0 to 1.2 is realistic for STED)
     base_photons = 40.0  # Stronger signal so true sources stand out more
     background_photons = 1.5  # Constant ambient camera noise
@@ -21,7 +21,7 @@ def generate_native_sted_simulations(num_images=10, map_size=100, max_sources=30
     for i in range(num_images):
         print(f"Generating high-res FITS image {i + 1}/{num_images}...")
 
-        # 1. Create Ground Truth (100x100)
+        # 1. Create Ground Truth
         datamap = np.zeros((map_size, map_size))
 
         # Randomize how many sources appear (scaled up slightly for the larger map)
@@ -58,7 +58,7 @@ def generate_native_sted_simulations(num_images=10, map_size=100, max_sources=30
         csv_filename = os.path.join(output_dir, f"ground_truth_{i}.csv")
         df_gt.to_csv(csv_filename, index=False)
 
-    print(f"\nSuccess! Generated {num_images} high-resolution (100x100) FITS images in '{output_dir}/'.")
+    print(f"\nSuccess! Generated {num_images} high-resolution ({map_size}x{map_size}) FITS images in '{output_dir}/'.")
 
 
 if __name__ == "__main__":

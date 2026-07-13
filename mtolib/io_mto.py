@@ -18,7 +18,7 @@ def get_file_extension(filename):
         return filename.split(".")[-1]
     return None
 
-
+# Added option to automatically create output directory and save images to it
 def prepare_output_path(filepath, default_dir="out"):
     """Ensure the output directory exists.
 
@@ -66,6 +66,7 @@ def read_fits_file(filename):
         sys.exit(1)
 
 
+# Added converter from .tif to .fits to support data from STED microscopes
 def convert_tif_to_fits(tif_filename, flip=True, verbosity=0):
     """STED microscopes produce .TIF/.TIFF images, which MTO does not read."""
     try:
@@ -188,7 +189,7 @@ def generate_parameters(img, object_ids, sig_ancs, p):
     if p.verbosity:
         print("Saved parameters to", p.par_out)
 
-
+# Added option for turning off Gaussian blur as it hinders detection in low photon count environments
 def parse_gaussian_blur(value):
     """Safely parse the user's string input into a boolean or 'auto'."""
     val_lower = str(value).strip().lower()
@@ -241,7 +242,7 @@ def make_parser():
     parser.add_argument('-verbosity', type=int, help='Verbosity level (0-2)',
                         choices=range(0, 3), default=0)
 
-    # ---- Poisson (STED) significance calibration ----
+    # Poisson (STED) significance calibration
     poisson = parser.add_argument_group(
         'Poisson calibration',
         'Used only when the Poisson pipeline is active (gaussian_blur off). '

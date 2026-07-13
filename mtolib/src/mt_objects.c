@@ -10,11 +10,6 @@ void mt_relevant_nodes(mt_object_data* mt_o)
 {
   // Sort the nodes by image value.
   // Do not include the root or nodes where the parent has the same image value.
-  //
-  // NOTE: this guarantees every tested node has a grey level strictly greater
-  // than its parent's. Combined with the zero-truncated background, it means
-  // every tested node sits at level > 0 -- exactly the condition that makes the
-  // raw photon-count reconstruction in mt_node_test_4.c exact.
 
   mt_data *mt = mt_o->mt;
 
@@ -140,9 +135,9 @@ void mt_significant_nodes_down(mt_object_data* mt_o)
 {
   // Test each relevant node for significance, leaves -> root.
   //
-  // BUGFIX: the original loop condition was `i < 0`, which is false on entry
+  // BUGFIX: the original loop condition was i < 0, which is false on entry
   // because relevant_indices_len > 0. The body never executed and the function
-  // silently reported zero significant nodes. Corrected to `i >= 0`.
+  // silently reported zero significant nodes. Corrected to i >= 0.
 
   mt_data *mt = mt_o->mt;
 
@@ -266,17 +261,15 @@ void mt_main_power_branches(mt_object_data* mt_o)
 void mt_move_up(mt_object_data* mt_o)
 {
   // Move object markers up the tree.
-  //
-  // NOTE: the sigma below is a Gaussian CCD noise model,
-  //     sigma = sqrt( base/gain + bg_variance ).
-  // For photon counting with gain == 1 and bg_variance == bg_mean this
-  // coincides with the Poisson sigma sqrt(base + bg_mean), so the heuristic
-  // stays reasonable on the Poisson branch -- but only by that coincidence.
-  // Overriding gain or bg_variance by hand for STED data will silently give the
-  // wrong noise scale here.
-  //
-  // While diagnosing detection quality, run with -move_factor 0 so that marker
-  // migration does not confound the significance test.
+
+  /* NOTE: the sigma below is a Gaussian noise model, sigma = sqrt(base/gain + bg_variance).
+   For photon counting with gain == 1 and bg_variance == bg_mean this
+   coincides with the Poisson sigma sqrt(base + bg_mean), so the heuristic
+   stays reasonable on the Poisson branch unless the user overrides gain or bg_variance.
+   Doing so for STED data will give the wrong noise scale here.
+
+   While diagnosing detection quality for Poisson testing, run with -move_factor 0 so that marker
+   migration does not confound the significance test. */
 
   mt_data *mt = mt_o->mt;
 

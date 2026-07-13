@@ -1,62 +1,18 @@
 """Monte-Carlo calibration of the Poisson significance threshold.
 
-WHY THIS EXISTS
----------------
-MTO's original significance test compares  powerAlt / variance / area  against a
+MTO's original significance test compares powerAlt/variance/area against a
 rejection boundary that is a rational function of node area. Those coefficients
 are an empirical fit to a Monte-Carlo estimate of the alpha=1e-6 quantile of
-that statistic, measured on *smoothed Gaussian white-noise images*
-(Teeninga, Moschini, Trager & Wilkinson 2016). The boundary was simulated, not
-derived, and it is specific to the Gaussian statistic.
+that statistic, measured on smoothed Gaussian white-noise images.
+The boundary was simulated, not derived, and it is specific to the Gaussian statistic.
 
-It cannot be reused for a Poisson statistic. Direct measurement: with the raw
-photon counts reconstructed correctly and the Poisson deviance G fed into that
-curve as G/area, a pure-Poisson background at 0.2 photons/pixel produces on the
-order of 700 false positives per 200x200 image, against MTO's design target of
-about 1.
-
-Nor can we simply threshold an exact Poisson p-value at alpha. The max-tree only
-ever tests nodes all of whose pixels lie above the node's own grey level, so the
-node's photon count is conditioned upward. This selection bias inflates the
-exact p-value badly: at lambda = 0.2, the fraction of pure-noise nodes with
-p < 1e-6 is about 3.9e-4, roughly 390x the nominal rate.
-
-The fix is the same procedure Teeninga used, applied to the correct null.
+The fix is the same procedure used in the original MTO, applied to the correct null.
 Simulate pure-Poisson background images, push them through the identical
 clipping and the identical max-tree node-selection rule, compute the exact
 Poisson tail probability of every node, and choose p_crit so that the expected
 number of surviving nodes per image equals a target (default 1.0). The selection
 bias is absorbed automatically, because the simulated nodes are selected the
 same way the real ones are.
-
-WHAT THE TEST STATISTIC IS
---------------------------
-For a node of area A holding O raw photons, against a background rate lambda:
-
-    E = A * lambda                       expected photons if pure background
-    p = P( N >= O | N ~ Poisson(E) )     exact upper-tail probability
-      = regularised lower incomplete gamma P(O, E)
-
-This is exact at any photon count. It replaces the Poisson deviance
-G = 2(E - O + O ln(O/E)), whose null distribution at sub-photon backgrounds is
-nothing like chi-square (at E = 0.2: mean 0.70, variance 0.73, versus the
-asymptotic 1 and 2). Dolphin (2002) MNRAS 332, 91, Sec. 2.5 notes that the
-(1, 2) moments hold only "at large values of m_i".
-
-NODE ENUMERATION
-----------------
-`relevant_nodes` reproduces exactly the set of nodes that the C routine
-`mt_relevant_nodes` tests: level-root nodes, 4-connectivity, excluding the root
-and excluding nodes whose parent shares their grey level. Equivalently, for
-every grey level t > 0 and every 4-connected component C of {I >= t} that
-contains at least one pixel exactly at level t, (C, t) is a tested node with
-
-    area   = |C|
-    level  = t
-    volume = sum_{p in C} ( I(p) - t )     (relative, as mt_merge_nodes stores it)
-
-Because low-photon images have very few distinct grey levels, enumerating by
-level with scipy.ndimage.label is fast.
 """
 
 import numpy as np
@@ -74,7 +30,7 @@ def relevant_nodes(img):
     Returns (area, level, volume) as float arrays. See module docstring.
     """
     levels = np.unique(img)
-    levels = levels[levels > 0]          # background floor is 0; root excluded
+    levels = levels[levels > 0]    # background floor is 0; root excluded
 
     areas, lvls, vols = [], [], []
     ones = np.ones_like(img, dtype=float)
@@ -97,7 +53,7 @@ def relevant_nodes(img):
 
         area = area[keep]
         total = total[keep]
-        vol = total - area * t           # sum(I - t) over the component
+        vol = total - area * t   # sum(I - t) over the component
 
         areas.append(area)
         lvls.append(np.full(area.shape, float(t)))
@@ -175,11 +131,11 @@ def calibrate_p_crit(shape, bg_mean, target_false_positives=1.0,
 
     if verbosity:
         print("\n---Poisson threshold calibration---")
-        print("  simulated frames        :", int(n_images))
-        print("  background rate (lambda):", bg_mean)
-        print("  nodes tested per frame  : %.0f" % (n_nodes / float(n_images)))
-        print("  target false positives  : %.3f per frame" % target_false_positives)
-        print("  calibrated p_crit       : %.4e" % p_crit)
+        print("Simulated frames:", int(n_images))
+        print("Background rate (lambda):", bg_mean)
+        print("Nodes tested per frame: %.0f" % (n_nodes / float(n_images)))
+        print("Target false positives: %.3f per frame" % target_false_positives)
+        print("Calibrated p_crit: %.4e" % p_crit)
 
     return p_crit
 
@@ -187,7 +143,7 @@ def calibrate_p_crit(shape, bg_mean, target_false_positives=1.0,
 def minimum_counts_table(bg_mean, p_crit, max_area=64):
     """Diagnostic: smallest photon count that makes a node of each area significant.
 
-    Purely informational -- the C code evaluates the p-value directly. Useful for
+    Purely informational as the C code evaluates the p-value directly. Useful for
     a sanity check and for a thesis figure.
     """
     rows = []
@@ -203,11 +159,7 @@ def minimum_counts_table(bg_mean, p_crit, max_area=64):
 
 
 def calibrate_if_needed(processed_image, p):
-    """Populate `p.poisson_p_crit` before the tree is filtered.
-
-    No-op on the Gaussian branch. Call after preprocess_image() (which sets
-    p.is_poisson and p.bg_mean) and before filter_tree().
-    """
+    """Populate p.poisson_p_crit before the tree is filtered."""
     if getattr(p, 'is_poisson', 0.0) <= 0.5:
         p.poisson_p_crit = 0.0
         return p.poisson_p_crit
@@ -217,7 +169,7 @@ def calibrate_if_needed(processed_image, p):
     if existing is not None and 0.0 < existing < 1.0:
         if p.verbosity:
             print("\n---Poisson threshold calibration---")
-            print("  using supplied p_crit   : %.4e" % existing)
+            print("Using supplied p_crit   : %.4e" % existing)
         return existing
 
     p.poisson_p_crit = calibrate_p_crit(
@@ -230,8 +182,8 @@ def calibrate_if_needed(processed_image, p):
     )
 
     if p.verbosity > 1:
-        print("  minimum photons for significance, by node area:")
+        print("Minimum photons for significance, by node area:")
         for a, k in minimum_counts_table(p.bg_mean, p.poisson_p_crit, max_area=10):
-            print("    area %2d -> needs >= %d photons" % (a, k))
+            print("  Area %2d -> needs >= %d photons" % (a, k))
 
     return p.poisson_p_crit

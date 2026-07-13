@@ -46,7 +46,6 @@ def init_classes(d_type):
                        ("connectivity", MtConnectivity),
                        ("verbosity_level", ct.c_int)]
 
-    # MUST match `struct mt_parameters` in mt_objects.h field-for-field, in order.
     MtParameters._fields_ = [("verbosity", ct.c_int),
                              ("bg_variance", ct.c_double),
                              ("bg_mean", ct.c_double),

@@ -15,7 +15,7 @@ rejection_rate_2 = 0
 # (never happens by chance), but for a 4x4 tile it is ~4% -- so a meaningful
 # fraction of genuine background tiles at small tile sizes are all-zero.
 #
-# Accepting them biases bg_mean DOWNWARD. That matters a great deal here: the
+# Accepting them biases bg_mean downward. That matters a great deal here: the
 # Poisson significance test compares each node's photon count against
 # E = area * bg_mean, so an underestimated bg_mean makes every node look more
 # significant than it is, and manufactures background detections. Reject
@@ -68,7 +68,6 @@ def largest_flat_tile(img, sig_level, tile_size_start=4, tile_size_min=2, tile_s
         while current_size > min_size:
             current_size = int(current_size / 2)
             if available_tiles(img, current_size, sig_level):
-                # BUGFIX: original code mistakenly returned min_size here.
                 return current_size
 
     return 0

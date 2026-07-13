@@ -5,7 +5,6 @@ import seaborn as sns
 from scipy.spatial import cKDTree
 import os
 
-# Set plotting style for thesis-quality charts
 sns.set_theme(style="whitegrid", context="paper", font_scale=1.2)
 
 
@@ -16,19 +15,19 @@ def evaluate_mto(num_images=10, base_photons=40, match_tolerance=3.0):
     """
     results = []
     all_errors = []
+    error_details = []
 
     for i in range(num_images):
         gt_path = f"simulated_data/ground_truth_{i}.csv"
         mto_path = f"simulated_data/image_{i}_parameters.csv"
 
         if not os.path.exists(mto_path) or not os.path.exists(gt_path):
-            print(f"Skipping image {i}: Missing GT or MTO output.")
+            print(f"Skipping image {i}: Missing Ground Truth or MTO output.")
             continue
 
         df_gt = pd.read_csv(gt_path)
         df_mto = pd.read_csv(mto_path)
 
-        # Note: MTO outputs capital X, Y based on previous tests
         gt_coords = df_gt[['x', 'y']].values
         mto_coords = df_mto[['X', 'Y']].values if not df_mto.empty else np.array([])
 
@@ -52,6 +51,10 @@ def evaluate_mto(num_images=10, base_photons=40, match_tolerance=3.0):
 
             all_errors.extend(matched_distances)
 
+            # Map each error to its specific image for the stability chart
+            for dist in matched_distances:
+                error_details.append({"Image": i, "Error": dist})
+
         # Calculate standard ML metrics
         precision = tp / (tp + fp) if (tp + fp) > 0 else 0
         recall = tp / (tp + fn) if (tp + fn) > 0 else 0
@@ -69,24 +72,16 @@ def evaluate_mto(num_images=10, base_photons=40, match_tolerance=3.0):
 
     df_results = pd.DataFrame(results)
 
-    # =====================================================================
-    # --- CHART GENERATION & FORMATTING ---
-    # =====================================================================
+    # Create a large 3x2 grid for the 6 charts
+    fig, axes = plt.subplots(3, 2, figsize=(16, 18))
 
-    # Create a large 2x2 grid for the charts
-    fig, axes = plt.subplots(2, 2, figsize=(16, 12))
-
-    # ---------------------------------------------------------------------
-    # EDIT YOUR THESIS TITLE HERE:
-    # This is the overarching scientific title for the entire figure.
-    # ---------------------------------------------------------------------
     thesis_title = (
-        f"Quantitative Evaluation of MTO after Update\n"
+        f"Quantitative Evaluation of MTO after Significance Test Update\n"
         f"Dataset: N={num_images} Synthetic STED Images | Signal Intensity: {base_photons} Base Photons"
     )
-    fig.suptitle(thesis_title, fontsize=18, fontweight='bold', y=0.96)
+    fig.suptitle(thesis_title, fontsize=18, fontweight='bold', y=0.97)
 
-    # --- Chart 1: The Core Metrics (Precision, Recall, F1) ---
+    # Chart 1: The Core Metrics (Precision, Recall, F1)
     axes[0, 0].plot(df_results['Image'], df_results['Precision'], marker='o',
                     label='Precision (Accuracy of Detections)')
     axes[0, 0].plot(df_results['Image'], df_results['Recall'], marker='s',
@@ -99,8 +94,7 @@ def evaluate_mto(num_images=10, base_photons=40, match_tolerance=3.0):
     axes[0, 0].set_title("Detection Reliability Rates")
     axes[0, 0].legend(loc="lower right")
 
-    # --- Chart 2: Absolute Counts (True Positives, False Positives, False Negatives) ---
-    # We use grouped bars to show successes alongside errors
+    # Chart 2: Absolute Counts (True Positives, False Positives, False Negatives)
     bar_width = 0.25
     x_indexes = df_results['Image']
 
@@ -117,39 +111,69 @@ def evaluate_mto(num_images=10, base_photons=40, match_tolerance=3.0):
     axes[0, 1].set_xticks(x_indexes)
     axes[0, 1].legend()
 
-    # --- Chart 3: Detection Count Accuracy ---
-    axes[1, 0].scatter(df_results['True_Sources'], df_results['Detected_Sources'], color='indigo', s=50)
-    max_val = max(df_results['True_Sources'].max(),
-                  df_results['Detected_Sources'].max()) if not df_results.empty else 10
-    axes[1, 0].plot([0, max_val + 5], [0, max_val + 5], 'r--', label='Ideal 1:1 Match')
+    # Calculate a global maximum so both charts share the exact same axis scale
+    global_max = max(df_results['True_Sources'].max(),
+                     df_results['Detected_Sources'].max()) if not df_results.empty else 10
+    axis_limit = global_max + 5
+
+    # Chart 3: Algorithm Total Counting Accuracy
+    axes[1, 0].scatter(df_results['True_Sources'], df_results['Detected_Sources'], color='darkred', s=50,
+                       label='Total Detected')
+    axes[1, 0].plot([0, axis_limit], [0, axis_limit], 'r--', label='Ideal 1:1 Match')
+    axes[1, 0].set_xlim(0, axis_limit)  # Lock X-axis scale
+    axes[1, 0].set_ylim(0, axis_limit)  # Lock Y-axis scale
     axes[1, 0].set_xlabel("Actual Light Sources in Image")
-    axes[1, 0].set_ylabel("Total Sources Detected by MTO")
-    axes[1, 0].set_title("Algorithm Counting Accuracy")
+    axes[1, 0].set_ylabel("Total Sources Detected (Including Noise)")
+    axes[1, 0].set_title("Algorithm Total Counting Accuracy")
     axes[1, 0].legend()
 
-    # --- Chart 4: Positional Accuracy (Astrometry) ---
-    if all_errors:
-        sns.histplot(all_errors, bins=15, kde=True, color='teal', ax=axes[1, 1])
-        axes[1, 1].set_xlabel("Localization Error (pixels)")
-        axes[1, 1].set_ylabel("Frequency (Number of Detections)")
-        axes[1, 1].set_title("Positional Accuracy of Successfully Found Sources")
+    # Chart 4: True Positive Detection Accuracy
+    axes[1, 1].scatter(df_results['True_Sources'], df_results['TP'], color='indigo', s=50, label='Actual Performance')
+    axes[1, 1].plot([0, axis_limit], [0, axis_limit], 'r--', label='Ideal 1:1 Match (100% Recall)')
+    axes[1, 1].set_xlim(0, axis_limit)  # Lock X-axis scale
+    axes[1, 1].set_ylim(0, axis_limit)  # Lock Y-axis scale
+    axes[1, 1].set_xlabel("Actual Light Sources in Image")
+    axes[1, 1].set_ylabel("True Positives (Correctly Detected Sources)")
+    axes[1, 1].set_title("Algorithm True Positive Accuracy")
+    axes[1, 1].legend()
 
-        # Add Mean and Median lines to the histogram for extra scientific rigor
+    # Chart 5: Positional Accuracy (Astrometry)
+    if all_errors:
+        sns.histplot(all_errors, bins=15, kde=True, color='teal', ax=axes[2, 0])
+        axes[2, 0].set_xlabel("Localization Error (pixels)")
+        axes[2, 0].set_ylabel("Frequency (Number of Detections)")
+        axes[2, 0].set_title("Positional Accuracy of Successfully Found Sources")
+
+        # Add Mean and Median lines to the histogram
         mean_err = np.mean(all_errors)
         median_err = np.median(all_errors)
-        axes[1, 1].axvline(mean_err, color='red', linestyle='dashed', linewidth=1.5,
+        axes[2, 0].axvline(mean_err, color='red', linestyle='dashed', linewidth=1.5,
                            label=f'Mean Error: {mean_err:.2f} px')
-        axes[1, 1].axvline(median_err, color='orange', linestyle='dotted', linewidth=2,
+        axes[2, 0].axvline(median_err, color='orange', linestyle='dotted', linewidth=2,
                            label=f'Median Error: {median_err:.2f} px')
-        axes[1, 1].legend()
+        axes[2, 0].legend()
     else:
-        axes[1, 1].text(0.5, 0.5, 'No successful detections to measure', ha='center', va='center')
+        axes[2, 0].text(0.5, 0.5, 'No successful detections to measure', ha='center', va='center')
 
-    plt.tight_layout(rect=[0, 0, 1, 0.94])  # Leave room for the super title
-    plt.savefig("mto_comprehensive_performance.png", dpi=300)  # Save high-res
+    # Chart 6: Astrometric Stability (Error spread per image)
+    if error_details:
+        df_errs = pd.DataFrame(error_details)
+        sns.boxplot(data=df_errs, x='Image', y='Error', ax=axes[2, 1], hue='Image', palette="Set2", legend=False)
+        axes[2, 1].set_xlabel("Image Index")
+        axes[2, 1].set_ylabel("Localization Error (pixels)")
+        axes[2, 1].set_title("Astrometric Stability per Image (Error Spread)")
+    else:
+        axes[2, 1].text(0.5, 0.5, 'No errors to plot', ha='center', va='center')
+
+    plt.tight_layout(rect=[0, 0, 1, 0.95])
+
+    # Automatically generate the filename based on the test parameters
+    output_filename = f"mto_performance_{num_images}_images_{int(base_photons)}_photons.png"
+    plt.savefig(output_filename, dpi=300)  # Save high-res
+    print(f"Saved performance charts as: {output_filename}")
     plt.show()
 
-    # Print a scientific summary to the console
+    # Print a summary to the console
     print("MTO PERFORMANCE SUMMARY")
     print(f"Total Images Evaluated: {num_images}")
     print(f"Total Actual Sources: {df_results['True_Sources'].sum()}")
@@ -167,5 +191,4 @@ def evaluate_mto(num_images=10, base_photons=40, match_tolerance=3.0):
 
 
 if __name__ == "__main__":
-    # Ensure the 'base_photons' argument here matches what you used to generate the FITS images!
     evaluate_mto(num_images=10, base_photons=40, match_tolerance=3.0)

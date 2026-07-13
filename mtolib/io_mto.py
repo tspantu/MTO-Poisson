@@ -16,15 +16,15 @@ def get_file_extension(filename):
     """Get the extension part of a given filename."""
     if "." in filename:
         return filename.split(".")[-1]
-    else:
-        return None
+    return None
 
 
 def prepare_output_path(filepath, default_dir="out"):
-    """
-    Ensures that the output directory exists. If no directory is specified in the
-    filepath (meaning it would save to root), it prepends the default_dir ('out/').
-    Creates the directory if it is the first time generating an image.
+    """Ensure the output directory exists.
+
+    If no directory is specified in the filepath (meaning it would save to the
+    working directory root), prepend default_dir ('out/'). Creates the directory
+    on first use.
     """
     directory = os.path.dirname(filepath)
 
@@ -67,7 +67,7 @@ def read_fits_file(filename):
 
 
 def convert_tif_to_fits(tif_filename, flip=True, verbosity=0):
-    """ STED microscopes use .TIF/.TIFF images, which are not supported by MTO."""
+    """STED microscopes produce .TIF/.TIFF images, which MTO does not read."""
     try:
         import tifffile
     except ImportError:
@@ -105,7 +105,7 @@ def read_input_image(p):
 
 
 def get_fits_header(filename):
-    """Get the headers of the first frame of a .fits file"""
+    """Get the headers of the first frame of a .fits file."""
     try:
         hdulist = fits.open(filename)
         header = hdulist[0].header
@@ -113,11 +113,9 @@ def get_fits_header(filename):
         return header
     except IOError:
         print("Could not read file:", filename)
-    except:
+    except Exception:
         print("Could not read header")
-    finally:
-        header = fits.Header()
-    return header
+    return fits.Header()
 
 
 def write_fits_file(data, header=None, filename='out.fits'):
@@ -132,7 +130,11 @@ def write_fits_file(data, header=None, filename='out.fits'):
     warnings.filterwarnings('ignore', category=AstropyDeprecationWarning, append=True)
 
     hdulist = fits.HDUList([primary_hdu, *image_hdus])
-    hdulist.writeto(filename, clobber=True)
+    try:
+        hdulist.writeto(filename, overwrite=True)
+    except TypeError:
+        # Very old astropy
+        hdulist.writeto(filename, clobber=True)
     hdulist.close()
 
 
@@ -167,7 +169,7 @@ def generate_image(img, object_ids, p, levelled=False):
 
 
 def generate_parameters(img, object_ids, sig_ancs, p):
-    """Write detected object parameters into a csv file"""
+    """Write detected object parameters into a csv file."""
     if p.verbosity:
         print("\n---Calculating parameters---")
 
@@ -193,14 +195,22 @@ def parse_gaussian_blur(value):
 
     if val_lower in ('auto', 'a'):
         return 'auto'
-    elif val_lower in ('true', 't', 'yes', 'y', '1'):
+    if val_lower in ('true', 't', 'yes', 'y', '1'):
         return True
-    elif val_lower in ('false', 'f', 'no', 'n', '0'):
+    if val_lower in ('false', 'f', 'no', 'n', '0'):
         return False
-    else:
+
+    raise argparse.ArgumentTypeError(
+        "Invalid value: '{}'. Expected 'auto', 'true' (1), or 'false' (0).".format(value))
+
+
+def parse_unit_interval(value):
+    """A probability strictly inside (0, 1)."""
+    v = float(value)
+    if not (0.0 < v < 1.0):
         raise argparse.ArgumentTypeError(
-            f"Invalid value: '{value}'. Expected 'auto', 'true' (1), or 'false' (0)."
-        )
+            "Expected a value strictly between 0 and 1, got {}".format(value))
+    return v
 
 
 def make_parser():
@@ -212,16 +222,44 @@ def make_parser():
     parser.add_argument('-par_out', type=str, help='Location to save output parameters.', default=None)
 
     parser.add_argument('-gaussian_blur', type=parse_gaussian_blur,
-                        help="Apply Gaussian blur. 'auto' (detect based on image), 'true' or '1' (force on), 'false' or '0' (force off).",
+                        help="Apply Gaussian blur. 'auto' (detect from image), "
+                             "'true'/'1' (force on, Gaussian pipeline), "
+                             "'false'/'0' (force off, Poisson pipeline).",
                         default='auto')
 
     parser.add_argument('-soft_bias', type=float, help='Constant to subtract', default=None)
     parser.add_argument('-gain', type=float, help='Gain in electrons per ADU', default=-1)
     parser.add_argument('-bg_mean', type=float, help='Mean background', default=None)
     parser.add_argument('-bg_variance', type=float, help='Background variance', default=-1)
-    parser.add_argument('-alpha', type=utils.validate_decimal, help='significance level', default=1e-6)
-    parser.add_argument('-move_factor', type=utils.validate_positive, help='Moves up the object marker', default=0.5)
-    parser.add_argument('-min_distance', type=utils.validate_positive, help='Minimum brightness distance between objects', default=0.0)
-    parser.add_argument('-verbosity', type=int, help='Verbosity level (0-2)', choices=range(0, 3), default=0)
+    parser.add_argument('-alpha', type=utils.validate_decimal,
+                        help='Significance level (Gaussian branch only)', default=1e-6)
+    parser.add_argument('-move_factor', type=utils.validate_positive,
+                        help='Moves up the object marker. Use 0 while diagnosing detections.',
+                        default=0.5)
+    parser.add_argument('-min_distance', type=utils.validate_positive,
+                        help='Minimum brightness distance between objects', default=0.0)
+    parser.add_argument('-verbosity', type=int, help='Verbosity level (0-2)',
+                        choices=range(0, 3), default=0)
+
+    # ---- Poisson (STED) significance calibration ----
+    poisson = parser.add_argument_group(
+        'Poisson calibration',
+        'Used only when the Poisson pipeline is active (gaussian_blur off). '
+        'MTO\'s built-in rejection polynomial is a Monte-Carlo fit to a Gaussian '
+        'statistic on smoothed noise and is not valid for photon counts, so the '
+        'threshold is re-derived by simulating pure-Poisson background frames.')
+
+    poisson.add_argument('-poisson_target_fp', type=float, default=1.0,
+                         help='Target number of false positives per image on pure '
+                              'background. Lower is stricter. Default 1.0.')
+    poisson.add_argument('-poisson_cal_images', type=int, default=80,
+                         help='Number of simulated background frames used for '
+                              'calibration. More is slower but more stable. Default 80.')
+    poisson.add_argument('-poisson_cal_seed', type=int, default=0,
+                         help='RNG seed for the calibration, for reproducibility.')
+    poisson.add_argument('-poisson_p_crit', type=parse_unit_interval, default=None,
+                         help='Skip calibration and use this critical p-value directly. '
+                              'Useful to reuse one calibration across a batch of frames '
+                              'with the same size and background rate.')
 
     return parser

@@ -10,7 +10,7 @@ def generate_native_sted_simulations(num_images=10, map_size=200, max_sources=30
     Generates synthetic high-resolution STED images.
     Uses tuned physical parameters to make sources more distinct from noise to test MTO's ability to detect them.
     """
-    output_dir = "simulated_data"
+    output_dir = "simulated_data_not_clumped"
     os.makedirs(output_dir, exist_ok=True)
 
     # Tuned parameters for easier detection
@@ -25,7 +25,7 @@ def generate_native_sted_simulations(num_images=10, map_size=200, max_sources=30
         datamap = np.zeros((map_size, map_size))
 
         # Randomize how many sources appear (scaled up slightly for the larger map)
-        num_sources = np.random.randint(10, max_sources)
+        num_sources = np.random.randint(40, max_sources)
 
         source_positions = []
         for _ in range(num_sources):
@@ -42,7 +42,7 @@ def generate_native_sted_simulations(num_images=10, map_size=200, max_sources=30
         blurred_signal = gaussian_filter(datamap, sigma=sted_sigma)
         signal_with_background = blurred_signal + background_photons
 
-        # 3. Poisson Noise (Quantum detector simulation)
+        # 3. Poisson Noise
         noisy_image = np.random.poisson(signal_with_background).astype(np.float32)
 
         # 4. Save FITS file
@@ -62,4 +62,4 @@ def generate_native_sted_simulations(num_images=10, map_size=200, max_sources=30
 
 
 if __name__ == "__main__":
-    generate_native_sted_simulations(num_images=10, map_size=100, max_sources=30)
+    generate_native_sted_simulations(num_images=10, map_size=200, max_sources=120)

@@ -171,7 +171,7 @@ def test_normality(array, test_statistic):
 
     d_stat = dof * variance / mean
 
-    p = stats.chi2.sf(d_stat, dof)      # tests for overdispersion (i.e. sources)
+    p = stats.chi2.sf(d_stat, dof)  # tests for overdispersion (i.e. sources)
 
     return _REJECT_TILE if p < test_statistic else _ACCEPT_TILE
 
@@ -197,7 +197,7 @@ def test_mean_equality(array_a, array_b, test_statistic):
             return _REJECT_TILE
         return _REJECT_TILE if p < test_statistic else _ACCEPT_TILE
 
-    # Poisson likelihood-ratio rate test (two-sample G-test)
+    # Poisson rate test (two-sample G-test)
     k_a = np.sum(a)
     k_b = np.sum(b)
     n_a = len(a)

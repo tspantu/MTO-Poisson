@@ -18,8 +18,8 @@ def evaluate_mto(num_images=10, base_photons=40, match_tolerance=3.0):
     error_details = []
 
     for i in range(num_images):
-        gt_path = f"simulated_data/ground_truth_{i}.csv"
-        mto_path = f"simulated_data/image_{i}_parameters.csv"
+        gt_path = f"simulated_data_clumped_variable/ground_truth_{i}.csv"
+        mto_path = f"simulated_data_clumped_variable/image_{i}_parameters.csv"
 
         if not os.path.exists(mto_path) or not os.path.exists(gt_path):
             print(f"Skipping image {i}: Missing Ground Truth or MTO output.")
@@ -75,9 +75,14 @@ def evaluate_mto(num_images=10, base_photons=40, match_tolerance=3.0):
     # Create a large 3x2 grid for the 6 charts
     fig, axes = plt.subplots(3, 2, figsize=(16, 18))
 
+    # Calculate a global maximum so charts 3 and 4 share the exact same axis scale
+    global_max = max(df_results['True_Sources'].max(),
+                     df_results['Detected_Sources'].max()) if not df_results.empty else 10
+    axis_limit = global_max + 5
+
     thesis_title = (
         f"Quantitative Evaluation of MTO after Significance Test Update\n"
-        f"Dataset: N={num_images} Synthetic STED Images | Signal Intensity: {base_photons} Base Photons"
+        f"Dataset: {num_images} Synthetic STED Images | Signal Intensity: {base_photons} Base Photons | Max. Number of Sources: {global_max} "
     )
     fig.suptitle(thesis_title, fontsize=18, fontweight='bold', y=0.97)
 
@@ -110,11 +115,6 @@ def evaluate_mto(num_images=10, base_photons=40, match_tolerance=3.0):
     axes[0, 1].set_title("Detection Breakdown per Image")
     axes[0, 1].set_xticks(x_indexes)
     axes[0, 1].legend()
-
-    # Calculate a global maximum so both charts share the exact same axis scale
-    global_max = max(df_results['True_Sources'].max(),
-                     df_results['Detected_Sources'].max()) if not df_results.empty else 10
-    axis_limit = global_max + 5
 
     # Chart 3: Algorithm Total Counting Accuracy
     axes[1, 0].scatter(df_results['True_Sources'], df_results['Detected_Sources'], color='darkred', s=50,

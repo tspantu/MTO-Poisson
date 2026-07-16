@@ -182,8 +182,12 @@ def generate_parameters(img, object_ids, sig_ancs, p):
     object_ids = object_ids.ravel()
     img = np.ma.array(img, mask=np.isnan(img))
 
-    with open(p.par_out, 'w') as csvfile:
+    with open(p.par_out, 'w', newline='') as csvfile:
         param_writer = csv.writer(csvfile)
+
+        param_writer.writerow(['# Global Background Mean', p.bg_mean])
+        param_writer.writerow(['# Global Background Variance', p.bg_variance])
+
         param_writer.writerows(postprocessing.get_image_parameters(img, object_ids, sig_ancs, p))
 
     if p.verbosity:

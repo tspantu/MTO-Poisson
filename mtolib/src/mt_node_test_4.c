@@ -35,12 +35,17 @@ static FLOAT_TYPE mt_poisson_raw_counts(mt_object_data* mt_o, INT_TYPE node_idx)
 {
   mt_data* mt = mt_o->mt;
 
-  FLOAT_TYPE level = mt->img.data[node_idx];
+  // Fetch the parent's intensity level
+  INT_TYPE parent_idx = mt->nodes[node_idx].parent;
+  FLOAT_TYPE parent_level = mt->img.data[parent_idx];
+
   FLOAT_TYPE vol   = mt->nodes_attributes[node_idx].volume;
   FLOAT_TYPE area  = (FLOAT_TYPE)mt->nodes[node_idx].area;
   FLOAT_TYPE bg    = mt_o->paras->bg_mean;
 
-  return vol + area * (level + bg);
+  // FIX: Because 'vol' is accumulated relative to the parent's level during mt_flood(),
+  // we must reconstruct photons using parent_level, NOT the node's own level.
+  return vol + area * (parent_level + bg);
 }
 
 // Poisson Likelihood Ratio (PLR) Test Statistic

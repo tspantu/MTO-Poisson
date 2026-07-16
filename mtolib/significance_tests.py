@@ -87,15 +87,16 @@ class MtoAccess:
     def get_raw_counts(self, node):
         """Exact raw photon count of a node.
 
-        The image passed to C is I = max(raw - bg_mean, 0). Every tested node
-        sits at level > 0, so none of its pixels were clipped, and
-
-            O_raw = volume + area * (level + bg_mean)
-
-        Mirrors mt_poisson_raw_counts() in mt_node_test_4.c.
+        FIX: In MTO's C memory structure, a node's volume is stored
+        relative to its parent's level, not its own.
         """
         area = self.get_area(node)
-        return self.get_vol(node) + area * (self.get_value(node) + self.paras.bg_mean)
+        parent = self.get_parent(node)
+
+        # If the node is the root, parent is NO_PARENT (-3), so default to 0.0
+        parent_level = self.img[parent] if parent >= 0 else 0.0
+
+        return self.get_vol(node) + area * (parent_level + self.paras.bg_mean)
 
     def get_expected_counts(self, node):
         """Null expectation: photons if this node were pure background."""

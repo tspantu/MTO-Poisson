@@ -28,12 +28,12 @@
 
 #define MT_HAVE_SIGNIFICANT_ANCESTOR(IDX) \
   (mt_o->closest_significant_ancestors[IDX] != MT_NO_PARENT)
-  
+
 #define MT_DISTANCE(IDX) \
   (MT_HAVE_SIGNIFICANT_ANCESTOR(IDX) ? \
     mt->img.data[IDX] - \
       mt->img.data[mt_o->closest_significant_ancestors[IDX]] : \
-    mt->img.data[IDX])      
+    mt->img.data[IDX])
 
 struct mt_object_data;
 struct parameters;
@@ -42,14 +42,27 @@ typedef struct mt_parameters
 {
   INT_TYPE verbosity_level;
   double bg_variance;
+  double bg_mean;
+  double is_poisson;
   double gain;
   double move_factor;
   double alpha;
   double min_distance;
-}mt_parameters;
+  /* Critical p-value for the Poisson branch. Obtained by Monte-Carlo
+   * calibration on pure-Poisson background images (see poisson_calibration.py)
+   * so that the expected number of false positives per image hits a target
+   * (default 1.0). Ignored on the Gaussian branch.
+   *
+   * IMPORTANT: this replaces the area-dependent rejection polynomial for
+   * Poisson data. That polynomial is an empirical Monte-Carlo fit to the
+   * alpha=1e-6 quantile of the GAUSSIAN statistic power/variance/area, made on
+   * smoothed Gaussian-noise images (Teeninga, Moschini, Trager & Wilkinson
+   * 2016). It is not a valid boundary for a Poisson likelihood statistic. */
+  double poisson_p_crit;
+} mt_parameters;
 
 typedef struct mt_object_data
-{  
+{
   mt_data* mt;
   mt_parameters* paras;
   uint8_t* flags;

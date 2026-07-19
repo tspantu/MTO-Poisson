@@ -78,7 +78,7 @@ class OriginalMaxTree(MaxTree):
         # nodes = npct.as_array(ct.cast(self.mt.nodes, ct.POINTER(ct.c_int32)), (self.mt.img.size, 2))
 
         # node_attributes = npct.as_array(ct.cast(self.mt.node_attributes, ct.POINTER(ct.c_double)),
-        #                                (self.mt.img.size, 2))
+        # (self.mt.img.size, 2))
 
         self.root = self.mt.root
         self.nodes = self.mt.nodes

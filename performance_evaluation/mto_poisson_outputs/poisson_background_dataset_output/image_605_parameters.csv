@@ -1,0 +1,4 @@
+# Global Background Mean,1.6917724609375
+# Global Background Variance,1.679531916975975
+ID,X,Y,A,B,theta,total_flux,mu_max,mu_median,mu_mean,R_fwhm,R_e,R10,R90
+1,16.0,92.25,1.0897247358851685,0.0,-0.0,8.0,5.0,0.0,0.8888888888888888,0.5641895835477563,0.0,0.0,0.9772050238058398

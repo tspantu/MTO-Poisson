@@ -1,15 +1,13 @@
+"""Script to generate synthetic pure Poisson background images."""
 import numpy as np
 import pandas as pd
 import os
 from astropy.io import fits
 
+def generate_background_simulations(num_images=2000, map_size=200):
 
-def generate_pure_background_simulations(num_images=10000, map_size=200):
-    """
-    Generates synthetic pure Poisson background images.
-    Varies the true lambda between 0.1 and 5.0 to test MTO's estimation accuracy.
-    """
-    output_dir = "simulated_pure_background"
+    # Set output directory
+    output_dir = "poisson_background_dataset"
     os.makedirs(output_dir, exist_ok=True)
 
     ground_truth_data = []
@@ -20,7 +18,7 @@ def generate_pure_background_simulations(num_images=10000, map_size=200):
         # Randomize the true background lambda for this image
         true_lambda = np.random.uniform(0.1, 5.0)
 
-        # Generate Pure Poisson Noise (No sources)
+        # Generate Pure Poisson Noise
         noisy_image = np.random.poisson(lam=true_lambda, size=(map_size, map_size)).astype(np.float64)
 
         # Save FITS file
@@ -48,4 +46,4 @@ def generate_pure_background_simulations(num_images=10000, map_size=200):
 
 
 if __name__ == "__main__":
-    generate_pure_background_simulations(num_images=2000, map_size=200)
+    generate_background_simulations(num_images=2000, map_size=200)

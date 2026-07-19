@@ -1,16 +1,17 @@
+"""Script to generate synthetic images containing spread sources."""
 import numpy as np
 import pandas as pd
 import os
 from scipy.ndimage import gaussian_filter
 from astropy.io import fits
 
+def generate_spread_sources_simulations(num_images=2000, map_size=200):
 
-def generate_sig_test_simulations(num_images=2000, map_size=200):
-    output_dir = "simulated_sig_test"
+    # Set output directory
+    output_dir = "spread_sources_dataset"
     os.makedirs(output_dir, exist_ok=True)
 
     sted_sigma = 1.0
-    # Increased to 80. Realistic for STED, makes sources stand out from heavy noise
     base_photons = 80.0
 
     master_gt = []
@@ -20,8 +21,8 @@ def generate_sig_test_simulations(num_images=2000, map_size=200):
     for i in range(num_images):
         true_lambda = np.random.uniform(0.1, 5.0)
 
-        # Fluctuate sources strictly between 40 and 120
-        num_sources = np.random.randint(40, 121)
+        # Fluctuate number of sources between 40 and 120
+        num_sources = np.random.randint(40, 120)
         datamap = np.zeros((map_size, map_size))
         source_positions = []
 
@@ -62,4 +63,4 @@ def generate_sig_test_simulations(num_images=2000, map_size=200):
 
 
 if __name__ == "__main__":
-    generate_sig_test_simulations(num_images=2000)
+    generate_spread_sources_simulations(num_images=2000)

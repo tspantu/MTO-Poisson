@@ -1,3 +1,4 @@
+"""Script to generate charts and summary to visualise background estimation performance."""
 import pandas as pd
 import numpy as np
 import matplotlib.pyplot as plt
@@ -6,10 +7,9 @@ import os
 
 sns.set_theme(style="whitegrid", context="paper", font_scale=1.2)
 
-
 def evaluate_background_estimation(num_images=2000):
-    # Split the directories to match MTO's output behavior
-    gt_dir = "simulated_pure_background"
+    # Set directories for ground truth and MTO output
+    gt_dir = "poisson_background_dataset"
     mto_dir = "out"
 
     gt_path = os.path.join(gt_dir, "master_ground_truth.csv")
@@ -32,7 +32,6 @@ def evaluate_background_estimation(num_images=2000):
         with open(mto_path, 'r') as f:
             first_line = f.readline()
             try:
-                # Format is: # Global Background Mean,1.5032
                 est_lambda = float(first_line.split(',')[1].strip())
                 true_lambda = df_gt.loc[df_gt['image_id'] == i, 'true_lambda'].values[0]
 
@@ -55,7 +54,6 @@ def evaluate_background_estimation(num_images=2000):
         print("No valid MTO parameters found. Run the batch processor first.")
         return
 
-    # Metrics
     mae = df_results['Absolute_Error'].mean()
     rmse = np.sqrt((df_results['Error'] ** 2).mean())
     max_err = df_results['Absolute_Error'].max()
@@ -83,7 +81,6 @@ def evaluate_background_estimation(num_images=2000):
     # Chart 3: Absolute Error vs True Lambda (Heteroscedasticity check)
     sns.scatterplot(data=df_results, x='True_Lambda', y='Absolute_Error', alpha=0.3, color='darkorange', ax=axes[1, 0],
                     s=10)
-    # Add a trendline
     z = np.polyfit(df_results['True_Lambda'], df_results['Absolute_Error'], 1)
     p = np.poly1d(z)
     axes[1, 0].plot(df_results['True_Lambda'], p(df_results['True_Lambda']), "r--", label="Error Trend")
@@ -108,10 +105,9 @@ def evaluate_background_estimation(num_images=2000):
 
     plt.tight_layout(rect=[0, 0, 1, 0.93])
 
-    # CHANGED: Use .pdf extension for infinite-resolution vector graphics
+    # Use .pdf extension for infinite-resolution vector graphics
     output_filename = f"mto_background_accuracy_{len(df_results)}_images.pdf"
 
-    # CHANGED: Specify format='pdf' and use bbox_inches='tight' to prevent edge clipping
     plt.savefig(output_filename, format='pdf', bbox_inches='tight')
 
     print(f"\nSaved vector charts to: {output_filename}")

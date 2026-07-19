@@ -68,7 +68,7 @@ def read_fits_file(filename):
 
 # Added converter from .tif to .fits to support data from STED microscopes
 def convert_tif_to_fits(tif_filename, flip=True, verbosity=0):
-    """STED microscopes produce .TIF/.TIFF images, which MTO does not read."""
+    """Converter from .tif to .fits format. Flips the image vertically by default."""
     try:
         import tifffile
     except ImportError:

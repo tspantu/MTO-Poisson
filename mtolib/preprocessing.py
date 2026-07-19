@@ -9,19 +9,17 @@ from mtolib import background, utils
 def preprocess_image(img, p, gaussian_blur='auto', n=2, nan_value=np.inf):
     """Estimate an image's background, subtract it, optionally smooth, truncate.
 
-    On the Poisson branch, smoothing must stay off. Convolution destroys the
-    Poisson likelihood (a weighted sum of Poisson variates is not Poisson) and
-    would also blur away 1-pixel super-resolution structure.
+    On the Poisson branch, smoothing stays off. Convolution destroys the Poisson likelihood.
 
     Conversely, the Gaussian rejection polynomial in mt_node_test_4.c was
-    calibrated on SMOOTHED noise, so the Gaussian branch should normally be run
+    calibrated on smoothed noise, so the Gaussian branch should normally be run
     with smoothing on. A warning is emitted otherwise.
     """
 
-    # 1. Estimate the background (mean & variance) on the RAW image.
+    # Estimate the background (mean & variance) on the RAW image.
     estimate_background(img, p)
 
-    # 2. Decide pipeline mode before mutating the image, using raw-image
+    # Decide pipeline mode before mutating the image, using raw-image
     # signatures. Negative pixels => already background-subtracted astronomy
     # data. A large background mean => raw astronomy frame.
     if gaussian_blur == 'auto':
@@ -29,7 +27,7 @@ def preprocess_image(img, p, gaussian_blur='auto', n=2, nan_value=np.inf):
         is_raw_astro = (p.bg_mean is not None) and (p.bg_mean > 50)
         gaussian_blur = bool(is_processed_astro or is_raw_astro)
 
-    # 3. Subtract the background.
+    # Subtract the background.
     new_img = subtract_background(img, p.bg_mean)
 
     if gaussian_blur:

@@ -48,12 +48,7 @@ class MtoAccess:
         return self.nodes[node].parent
 
     def get_vol(self, node):
-        """Max-tree volume attribute.
-
-        This is sum(I(p) - I(node)) over the node, an excess measured
-        RELATIVE TO THE NODE'S OWN GREY LEVEL. It is not a photon count and not
-        the sum of pixel values. Use get_raw_counts() for photons.
-        """
+        """Max-tree volume attribute. Use get_raw_counts() for photons."""
         return self.attributes[node].volume
 
     def get_pow(self, node):
@@ -85,11 +80,7 @@ class MtoAccess:
         return self.paras.is_poisson > 0.5
 
     def get_raw_counts(self, node):
-        """Exact raw photon count of a node.
-
-        FIX: In MTO's C memory structure, a node's volume is stored
-        relative to its parent's level, not its own.
-        """
+        """Exact raw photon count of a node."""
         area = self.get_area(node)
         parent = self.get_parent(node)
 

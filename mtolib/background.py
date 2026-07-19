@@ -3,7 +3,6 @@
 import math
 import numpy as np
 from scipy import stats
-from mtolib.utils import time_function
 
 _REJECT_TILE = False
 _ACCEPT_TILE = True
@@ -128,23 +127,23 @@ def test_normality(array, test_statistic):
             return _ACCEPT_TILE
         return _REJECT_TILE
 
-    # 1. Calculate Expected C-stat and Variance per pixel
+    # Calculate Expected C-stat and Variance per pixel
     Ce, Cv = cstat_test(mean)
 
     N = len(arr)
     E_C_total = N * Ce
     Var_C_total = N * Cv
 
-    # 2. Calculate Observed C-statistic for the tile
+    # Calculate Observed C-statistic for the tile
     nonzero = arr > 0
     c_terms = mean - arr
     c_terms[nonzero] += arr[nonzero] * np.log(arr[nonzero] / mean)
     C_obs = 2.0 * np.sum(c_terms)
 
-    # 3. Calculate Z-score based on the Central Limit Theorem
+    # Calculate Z-score based on the Central Limit Theorem
     Z = (C_obs - E_C_total) / np.sqrt(Var_C_total)
 
-    # 4. Right-tailed p-value (we test for overdispersion/sources)
+    # Right-tailed p-value (we test for overdispersion/sources)
     p = stats.norm.sf(Z)
 
     return _REJECT_TILE if p < test_statistic else _ACCEPT_TILE

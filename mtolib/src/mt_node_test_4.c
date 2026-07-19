@@ -44,7 +44,7 @@ static FLOAT_TYPE mt_poisson_raw_counts(mt_object_data* mt_o, INT_TYPE node_idx)
   FLOAT_TYPE bg    = mt_o->paras->bg_mean;
 
   // FIX: Because 'vol' is accumulated relative to the parent's level during mt_flood(),
-  // we must reconstruct photons using parent_level, NOT the node's own level.
+  // we must reconstruct photons using parent_level, NOT the node's own level. Don't know if this was intentional though.
   return vol + area * (parent_level + bg);
 }
 
@@ -148,8 +148,6 @@ void mt_use_node_test_4(mt_object_data* mt_o)
 
   if (poisson)
   {
-    // The critical value is now a Test Statistic threshold (e.g., 20.5), not a p-value.
-    // It must simply be strictly positive.
     if (!(mt_o->paras->poisson_p_crit > 0.0))
     {
       error("Error: Poisson branch requires a calibrated TS_crit > 0.0.\n"

@@ -63,7 +63,6 @@ def node_test_statistics(img, bg_mean):
     if np.any(mask):
         Om = O[mask]
         Em = E[mask]
-        # Dolphin 2002: Poisson Likelihood Ratio (Cash Statistic)
         TS[mask] = 2.0 * (Om * np.log(Om / Em) - (Om - Em))
 
     return area, TS
@@ -98,7 +97,7 @@ def calibrate_p_crit(shape, bg_mean, target_false_positives=1.0,
 
     all_ts = np.concatenate(all_ts)
 
-    # We want the k-th LARGEST Test Statistic to set our threshold.
+    # We want the k-th largest Test Statistic to set our threshold.
     k = int(round(target_false_positives * n_images))
     k = max(1, min(k, all_ts.size))
 

@@ -28,7 +28,7 @@ original C implementation by Paul Teeninga et al. [4].
 
 --------------------------
 
-## What changed relative to the original MTO
+## Changes Relative to the Original MTO
 
 The framework keeps the original max-tree machinery (flooding, attribute filtering,
 deblending, object identification) and adds a second, Poisson-exact statistical path
@@ -50,7 +50,7 @@ parameter.
 
 --------------------------
 
-## Build instructions
+## Build Instructions
 
 The program is written for Python 3.
 
@@ -121,7 +121,7 @@ for the map).
 
 --------------------------
 
-## Arguments
+## Command-Line Arguments
 
 **General (shared with the original MTO):**
 
@@ -160,7 +160,7 @@ background frames at the estimated rate:
 
 --------------------------
 
-## Codebase overview
+## Codebase Overview
 
 ```
 mto.py                    Entry point. Hybrid Poisson/Gaussian driver:
@@ -207,7 +207,7 @@ mtolib/
 recompile.sh / recompile_mac.sh   Rebuild the C libraries.
 ```
 
-### The Poisson pipeline, step by step
+### Explanation of the Poisson Pipeline
 
 1. **Background estimation** (`background.py`). The image is tiled; each tile is
    accepted as background only if it passes both the C-statistic goodness-of-fit
@@ -228,7 +228,7 @@ recompile.sh / recompile_mac.sh   Rebuild the C libraries.
 
 --------------------------
 
-## The `performance_evaluation/` folder
+## The `performance_evaluation/` Folder
 
 This folder contains everything used to benchmark MTO-Poisson for the thesis: the
 synthetic-image generators, the batch processing scripts, the evaluation/plotting scripts, and
@@ -295,7 +295,7 @@ statistics, then save the result charts as PDFs.
 - `evaluate_full_framework_data.py` — Phase III. Combined background-accuracy and
   source detection charts for the full framework test.
 
-### Datasets, outputs, and charts
+### Datasets, Outputs, and Charts
 
 - `synthetic_image_datasets/` holds the three generated datasets
   (`poisson_background_dataset/`, `spread_sources_dataset/`,
@@ -308,7 +308,7 @@ statistics, then save the result charts as PDFs.
   R_fwhm, R_e, R10, R90`.
 - `charts_mto_poisson_evaluation/` holds the final result charts for each phase.
 
-### Reproducing a phase
+### Reproducing a Phase
 
 The batch and evaluation scripts read/write the dataset and `out/` folders by
 relative name, so the intended workflow is to place the chosen dataset (and the
@@ -323,7 +323,7 @@ python3 evaluate_significance_test_data.py          # -> chart_*.pdf
 
 --------------------------
 
-## Project status
+## Project Status
 
 The background estimator and PLR significance test are complete and validated. The
 main known limitation is that the Poisson threshold is currently a single global

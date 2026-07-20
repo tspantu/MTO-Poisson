@@ -8,7 +8,7 @@ from concurrent.futures import ProcessPoolExecutor
 # To isolate the significance test, we must inject the true lambda values for each image when running MTO
 # Load master ground truth from the dataset, which contains the true lambda values
 # Set the correct input file paths
-master_gt_path = "spread_sources_dataset/master_ground_truth.csv"
+master_gt_path = "clustered_sources_dataset/master_ground_truth.csv"
 if not os.path.exists(master_gt_path):
     raise FileNotFoundError("Run the generator script first!")
 
@@ -18,7 +18,7 @@ lambda_dict = dict(zip(df_gt['image_id'], df_gt['true_lambda']))
 def run_mto_isolated_sig_test(image_index):
 
     # Set the correct input file paths
-    input_file = f"spread_sources_dataset/image_{image_index}.fits"
+    input_file = f"clustered_sources_dataset/image_{image_index}.fits"
     true_lambda = lambda_dict[image_index]
 
     # Set the runtime parameters
@@ -30,7 +30,7 @@ def run_mto_isolated_sig_test(image_index):
         "-poisson_target_fp", "10.0",
         "-poisson_cal_images", "100",
         "-verbosity", "0",
-        "-move_factor", "0.0"
+        "-move_factor", "2.0"
     ]
 
     subprocess.run(command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

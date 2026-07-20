@@ -10,7 +10,7 @@ sns.set_theme(style="whitegrid", context="paper", font_scale=1.4)
 
 def evaluate_significance_test(num_images=2000, match_tolerance=3.0):
     # Set directories for ground truth and MTO output
-    gt_dir = "spread_sources_dataset"
+    gt_dir = "clustered_sources_dataset"
     mto_dir = "out"
 
     master_gt_path = os.path.join(gt_dir, "master_ground_truth.csv")
